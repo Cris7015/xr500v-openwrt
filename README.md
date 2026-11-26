@@ -5,53 +5,69 @@ Experimental OpenWrt work for the **Archer XR500v v1**, built around the
 two analog telephone ports in one router.
 
 [OpenWrt wiki and photos](https://openwrt.org/inbox/toh/tp-link/archer_xr500v_v1) ·
-[Current source and tests](integrations/matheus/) ·
-[Focused contributions](integrations/matheus/focused/) ·
-[Release notes](https://github.com/Cris7015/xr500v-openwrt/releases) ·
+[Latest release (`v2026.11.24`)](https://github.com/Cris7015/xr500v-openwrt/releases/tag/v2026.11.24) ·
+[Full build tree](https://github.com/Cris7015/openwrt/tree/xr500v-release-20261124) ·
+[Review snapshot and tests](integrations/matheus/) ·
 [Historical documentation](docs/Home.md)
 
-**Development status — 7 October 2026:** this is a community project, not
-official XR500v support in OpenWrt release images. The
-[`v2026.10.07` release](https://github.com/Cris7015/xr500v-openwrt/releases/tag/v2026.10.07)
-moves to the newer `airoha_en7523` tree (Linux 6.18.44) and ships both
-layouts for BMT94 units: the **U-Boot + UBI** layout, and the OEM bootloader
-layout for the **last time**, with a tool that moves a router from the second
-to the first **without a UART**. Later releases will be U-Boot only. The public
-source export under `integrations/` is still a review set, not a reproducible
-build.
+**Development status — 26 November 2026:** this is a community project, not
+official XR500v support in OpenWrt release images. The latest release,
+[`v2026.11.24`](https://github.com/Cris7015/xr500v-openwrt/releases/tag/v2026.11.24),
+runs **Linux 6.18.64** on the `airoha_en7523` tree and targets routers on the
+**U-Boot + UBI** layout. Units still on stock firmware or the OEM bootloader
+start with [`v2026.10.07`](https://github.com/Cris7015/xr500v-openwrt/releases/tag/v2026.10.07)
+(the last release with an OEM-bootloader image and the no-UART migration tool),
+migrate to U-Boot + UBI, and then `sysupgrade` to `v2026.11.24`. Full buildable
+sources live in
+[`Cris7015/openwrt` (`xr500v-release-20261124`)](https://github.com/Cris7015/openwrt/tree/xr500v-release-20261124);
+the `integrations/` directory in this repository is an earlier review snapshot.
 
-## Results in the local integration
+## Results in the current builds
 
-These results describe the local Matheus-based integration, not every image
-available in Releases.
+These results describe the developer's local builds on the `airoha_en7523`
+tree, not every image available in Releases.
 
 | Area | Exercised locally |
 | --- | --- |
-| Boot and persistence | Cold boot from NAND, persistent configuration and board-specific sysupgrade |
-| GPON | O5, OMCI and PPPoE without a warm handoff from stock |
-| Ethernet | Four Gigabit LAN ports through cascaded MT7530 switches |
-| Wi-Fi | 2.4 GHz and 5 GHz APs, with the WHNAT CPU/PPE handoff |
-| USB and panel | USB storage, buttons and front-panel LEDs, including PON/LOS |
-| Telephony | Two-way local SIP calls on both FXS ports, ring/hook control, echo cancellation and mild denoise |
-| LuCI | Native status, audio configuration and SIP account pages |
+| Boot and persistence | Cold boot from NAND on U-Boot + UBI, UBI bad-block reservation, persistent configuration and board-specific `sysupgrade` |
+| GPON | O5, G.984.3/G.988-audited PLOAM and OMCI, PPPoE without a warm handoff from stock, upstream FIFO resync recovery, and laser shutdown on reboot/halt/power-off |
+| Hardware bridge mode | Optional bridged ONU mode (`bridger` + PPE L2 offload) passing PON VLANs to a downstream router doing PPPoE |
+| Ethernet | Four Gigabit LAN ports through cascaded MT7530 switches, with switch flow control (pause) enabled |
+| Wi-Fi | 2.4 GHz and 5 GHz APs with WHNAT CPU/PPE handoff (opt-in via `whnat.main.enabled=1`) |
+| USB and panel | USB storage (vfat, exFAT, ext4), phone tethering (RNDIS, CDC-NCM), buttons and front-panel LEDs, including PON/LOS |
+| Telephony | Two-way operator and local SIP calls on the FXS ports, ring/hook control, caller ID, tones, 40 ms hardware-referenced echo cancellation and mild denoise |
+| LuCI | Native status, OMCI and Fiber health panel (history graphs, event log, alerts, on-demand optical eye monitor), audio configuration and SIP account pages |
 
-Selected local runs measured approximately **715/700 Mbit/s wired** and
-**421/285 Mbit/s over 5 GHz** (download/upload). They are observations, not
-guaranteed performance or a long-duration qualification. See the
+On the developer's unit (Movistar Argentina GPON, Huawei OLT), `v2026.11.24`
+completed a monitored **24-hour run** (10-minute samples) carrying the house's
+line with no Deactivate, no upstream FIFO resync, no oops, no 5 GHz TX hang
+reset, and WAN and SIP up throughout. Selected local throughput runs measured
+approximately **694/697 Mbit/s** routed wired against a ~25 ms server
+(**~710/700 Mbit/s** against a local server), up to **~720/690 Mbit/s** through
+the hardware bridge to a downstream router (~85 % XR500v CPU idle;
+**633/632 Mbit/s** on `v2026.11.24` limited by a 650/650 downstream shaper),
+and **~670/550 Mbit/s** over 5 GHz Wi-Fi (80 MHz, lab builds with the shipped
+`/etc/modules.d/xr500v-wifi` settings). These are observations on one line,
+not guaranteed performance across all ISPs or OLTs. See also the earlier
 [validation scope and limitations](integrations/matheus/VALIDATION.md).
 
-Still open: the stress-time mt76 headroom warning, longer stability testing,
-and the remaining ports to current upstream APIs. Operator VoIP, in-call IVR
-and emergency calling are not validated. The
-[ALSA/ASoC and SLIC refactor](integrations/matheus/focused/ASOC-PLAN.md) is planned,
-not implemented.
+Still open: official snapshot feeds are tagged `@owrt` (`apk add <package>@owrt`
+over SSH) so `apk upgrade` does not replace patched packages, and LuCI's
+**System → Software** page does not pass `@owrt` yet; hardware bridge mode has
+not been tested on other ISPs or VLAN layouts; laser shutdown has not been
+verified with an optical meter; in-call IVR and emergency calling are not
+validated; and the remaining ports to current upstream APIs, including the
+[ALSA/ASoC and SLIC refactor](integrations/matheus/focused/ASOC-PLAN.md),
+remain open.
 
 ## Start here
 
-- **Review the current work:** [integration overview](integrations/matheus/)
-  and [focused submissions](integrations/matheus/focused/). The public
-  reference DTS leaves optical service disabled.
-- **Flash the current release:** read the
+- **Upgrade on U-Boot (`v2026.11.24`):** if your router already runs the
+  U-Boot + UBI layout (`v2026.11.09`, `v2026.10.07`, or the September U-Boot
+  lane), read the
+  [`v2026.11.24` notes](https://github.com/Cris7015/xr500v-openwrt/releases/tag/v2026.11.24)
+  and `sysupgrade` with the `...-squashfs-sysupgrade.bin` image.
+- **First install from stock firmware or the OEM bootloader:** read the
   [`v2026.10.07` notes](https://github.com/Cris7015/xr500v-openwrt/releases/tag/v2026.10.07)
   and match your board, bootloader and BMT variant first. A newer tag does not
   mean an image is compatible with every XR500v; units with the December 2019
@@ -61,11 +77,20 @@ not implemented.
 - **Move to U-Boot (one-way):** the
   [U-Boot + UBI migration guide](docs/12-uboot-ubi-migration.md) covers the
   migration from OpenWrt without a UART, the UART method, the BootROM rescue
-  and the UBI/FIT layout the developer unit runs.
-- **Build or study the older port:** use the
+  and the UBI/FIT layout the current releases run. After migrating via
+  `v2026.10.07`, `sysupgrade` to `v2026.11.24`.
+- **Build from source:** clone
+  [`Cris7015/openwrt` branch `xr500v-release-20261124`](https://github.com/Cris7015/openwrt/tree/xr500v-release-20261124)
+  and build with `cp xr500v-release.seed .config && make defconfig && make`
+  (see the `v2026.11.24` notes for using the host's clang 19 instead of
+  building LLVM for `bridger`).
+- **Review older snapshots or historical docs:** see the earlier
+  [review snapshot](integrations/matheus/) and
+  [focused submissions](integrations/matheus/focused/) (its reference DTS
+  leaves optical service disabled), plus the
   [archived README and build instructions](docs/README-history-before-2026-09-08.md)
-  and [historical subsystem documentation](docs/Home.md). Those describe the
-  separate cjdelisle-based overlay, not the complete newer GPON integration.
+  and [historical subsystem documentation](docs/Home.md) for the older
+  cjdelisle-based overlay.
 
 **Important:** the
 [August Bootbase 2019 / BMT81 release](https://github.com/Cris7015/xr500v-openwrt/releases/tag/v2026.08.28-bootbase2019-bmt81)
