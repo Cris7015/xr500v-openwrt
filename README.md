@@ -61,8 +61,7 @@ installs packages again: the packages of the image are pinned to their versions.
 
 Still open: hardware bridge mode has not been tested on other ISPs or VLAN
 layouts; laser shutdown has not been
-verified with an optical meter; in-call IVR and emergency calling are not
-validated; and the remaining ports to current upstream APIs, including the
+verified with an optical meter; emergency calling is not validated; and the remaining ports to current upstream APIs, including the
 [ALSA/ASoC and SLIC refactor](integrations/matheus/focused/ASOC-PLAN.md),
 remain open.
 
